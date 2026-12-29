@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>注意力机制 (Attention) 矩阵计算交互动画</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans SC"', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            qOlive: {
+              50: '#f5f8ee',
+              100: '#e7f0d6',
+              200: '#d0e2b0',
+              500: '#789838',
+              600: '#64802d',
+              700: '#4e6423',
+            },
+            xSteel: {
+              50: '#f0f5f9',
+              100: '#dce7f1',
+              200: '#bcd2e5',
+              500: '#4c749b',
+              600: '#3d5f81',
+              700: '#2f4a66',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+
+    /* 矩阵左右中括号装饰 */
+    .matrix-bracket {
+      position: relative;
+      padding: 6px 10px;
+    }
+    .matrix-bracket::before,
+    .matrix-bracket::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 7px;
+      border: 2px solid currentColor;
+      pointer-events: none;
+    }
+    .matrix-bracket::before {
+      left: 0;
+      border-right: none;
+      border-radius: 5px 0 0 5px;
+    }
+    .matrix-bracket::after {
+      right: 0;
+      border-left: none;
+      border-radius: 0 5px 5px 0;
+    }
+
+    /* 单元格平滑过渡 */
+    .m-cell {
+      transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease, opacity 0.22s ease;
+    }
+    .m-cell-active {
+      transform: scale(1.07);
+      z-index: 10;
+    }
+
+    /* 自定义滚动条 */
+    .thin-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-qOlive-100 selection:text-qOlive-700">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- 顶部标题与全局维度流转图 -->
+    <header class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2.5">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              交互式深度学习课件
+            </span>
+            <span class="text-xs text-slate-400 font-mono">Attention(Q, X)</span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5 tracking-tight">
+            注意力机制：<span class="text-qOlive-600">Query (Q)</span> 与 <span class="text-xSteel-600">Data (X)</span> 矩阵计算动画
+          </h1>
+        </div>
+        <!-- 图例 -->
+        <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-qOlive-50 text-qOlive-700 border border-qOlive-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-qOlive-500"></span> Q 查询矩阵
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-xSteel-50 text-xSteel-700 border border-xSteel-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-xSteel-500"></span> X 数据矩阵
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> E 相似度
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-violet-50 text-violet-700 border border-violet-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-violet-500"></span> A 注意力权重
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 border border-teal-200">
+            <span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span> Y 输出矩阵
+          </span>
+        </div>
+      </div>
+
+      <!-- 全局维度流转图 -->
+      <div class="bg-slate-50/90 rounded-xl border border-slate-200/80 p-3 overflow-x-auto thin-scroll">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+          <span>全局张量维度流转图 (Dimension Flow)</span>
+          <span class="font-normal normal-case text-slate-500">点击下方步骤可切换阶段</span>
+        </div>
+        <div id="dim-flow" class="flex items-center gap-1.5 sm:gap-2 min-w-max text-xs sm:text-sm font-mono">
+          <!-- 动态渲染 -->
+        </div>
+      </div>
+    </header>
+
+    <!-- 参数控制与播放控制栏 -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- 维度调节器 -->
+      <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+          <!-- N_Q -->
+          <div class="flex items-center gap-2 bg-qOlive-50/70 border border-qOlive-200/80 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs font-semibold text-qOlive-700 font-mono">N<sub>Q</sub></span>
+            <button data-dim="NQ" data-delta="-1" class="dim-btn w-6 h-6 rounded-md bg-white border border-qOlive-200 text-qOlive-700 hover:bg-qOlive-100 font-bold leading-none flex items-center justify-center">-</button>
+            <span id="val-NQ" class="w-4 text-center font-mono font-bold text-sm text-qOlive-700">3</span>
+            <button data-dim="NQ" data-delta="1" class="dim-btn w-6 h-6 rounded-md bg-white border border-qOlive-200 text-qOlive-700 hover:bg-qOlive-100 font-bold leading-none flex items-center justify-center">+</button>
+          </div>
+          <!-- N_X -->
+          <div class="flex items-center gap-2 bg-xSteel-50/70 border border-xSteel-200/80 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs font-semibold text-xSteel-700 font-mono">N<sub>X</sub></span>
+            <button data-dim="NX" data-delta="-1" class="dim-btn w-6 h-6 rounded-md bg-white border border-xSteel-200 text-xSteel-700 hover:bg-xSteel-100 font-bold leading-none flex items-center justify-center">-</button>
+            <span id="val-NX" class="w-4 text-center font-mono font-bold text-sm text-xSteel-700">4</span>
+            <button data-dim="NX" data-delta="1" class="dim-btn w-6 h-6 rounded-md bg-white border border-xSteel-200 text-xSteel-700 hover:bg-xSteel-100 font-bold leading-none flex items-center justify-center">+</button>
+          </div>
+          <!-- D_Q -->
+          <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+            <span class="text-xs font-semibold text-slate-700 font-mono">D<sub>Q</sub></span>
+            <button data-dim="DQ" data-delta="-1" class="dim-btn w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold leading-none flex items-center justify-center">-</button>
+            <span id="val-DQ" class="w-4 text-center font-mono font-bold text-sm text-slate-700">3</span>
+            <button data-dim="DQ" data-delta="1" class="dim-btn w-6 h-6 rounded-md bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 font-bold leading-none flex items-center justify-center">+</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- 缩放开关 -->
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none bg-amber-50/70 border border-amber-200/80 px-3 py-1.5 rounded-xl text-xs font-medium text-amber-800">
+            <input id="toggle-scale" type="checkbox" checked class="w-4 h-4 accent-amber-600 rounded cursor-pointer" />
+            <span>缩放 ÷√D<sub>Q</sub></span>
+          </label>
+          <!-- 随机生成 -->
+          <button id="btn-random" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 active:scale-95 text-white text-xs font-medium transition shadow-sm">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+            随机数值
+          </button>
+        </div>
+      </div>
+
+      <!-- 播放控制栏 -->
+      <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-prev" title="上一步" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" /></svg>
+          </button>
+          <button id="btn-play" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-qOlive-500 hover:bg-qOlive-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm active:scale-95 min-w-[88px] justify-center">
+            <svg id="icon-play" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            <svg id="icon-pause" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg>
+            <span id="text-play">播放</span>
+          </button>
+          <button id="btn-next" title="下一步" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+          </button>
+          <button id="btn-reset" title="重置当前步骤" class="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 transition active:scale-95">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5" /></svg>
+          </button>
+        </div>
+
+        <!-- 速度调节 -->
+        <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-medium">
+          <button data-speed="slow" class="speed-btn px-2.5 py-1 rounded-lg transition text-slate-600 hover:text-slate-900">慢</button>
+          <button data-speed="medium" class="speed-btn px-2.5 py-1 rounded-lg transition bg-white text-slate-900 shadow-sm">中</button>
+          <button data-speed="fast" class="speed-btn px-2.5 py-1 rounded-lg transition text-slate-600 hover:text-slate-900">快</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 四步导航条 -->
+    <nav class="grid grid-cols-2 md:grid-cols-4 gap-2.5" id="step-nav">
+      <!-- 动态渲染 -->
+    </nav>
+
+    <!-- 核心动画主舞台 -->
+    <main class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-4 sm:p-6 space-y-5">
+      <!-- 当前步骤讲解 -->
+      <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 pb-4 border-b border-slate-100">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span id="stage-badge" class="px-2.5 py-0.5 rounded-md text-xs font-bold font-mono">STEP 1</span>
+            <h2 id="stage-title" class="text-base sm:text-lg font-bold text-slate-900"></h2>
+          </div>
+          <p id="stage-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-4xl"></p>
+        </div>
+        <div class="shrink-0 flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200/80 px-3 py-1.5 rounded-xl font-mono">
+          <span>进度:</span>
+          <span id="stage-progress" class="font-bold text-slate-800">1 / 4</span>
+        </div>
+      </div>
+
+      <!-- 矩阵动画展示区 -->
+      <div id="matrix-stage" class="min-h-[260px] flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-3 overflow-x-auto thin-scroll">
+        <!-- 动态渲染矩阵 -->
+      </div>
+
+      <!-- 交互提示 -->
+      <div class="text-center text-xs text-slate-400">
+        提示：将鼠标悬停或点击任意结果矩阵单元格，即可锁定查看参与计算的对应行、列与精确数值公式。
+      </div>
+    </main>
+
+    <!-- 底部精确数值公式面板 -->
+    <section class="bg-slate-900 text-slate-100 rounded-2xl shadow-md p-4 sm:p-5 border border-slate-800">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <h3 class="text-xs sm:text-sm font-semibold tracking-wide text-slate-300">实时精确计算过程 (Formula Inspector)</h3>
+        </div>
+        <span id="formula-tag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">自动追踪</span>
+      </div>
+      <div id="formula-box" class="font-mono text-xs sm:text-sm leading-relaxed overflow-x-auto thin-scroll py-1 text-slate-100">
+        <!-- 动态渲染公式 -->
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    /**
+     * 注意力机制交互动画核心逻辑
+     * 包含：真实矩阵计算、四阶段分步动画、悬停/点击公式解析、响应式渲染
+     */
+    const STEPS_META = [
+      {
+        id: 1,
+        short: '1. 输入与转置',
+        title: '输入矩阵 Q、X 与转置准备 Xᵀ',
+        desc: '给定查询矩阵 Q [N_Q × D_Q] 和数据矩阵 X [N_X × D_Q]。为了计算每个 Query 与每个 Data 向量的点积相似度，需要将 X 转置为 Xᵀ [D_Q × N_X]，使矩阵乘法的内维 D_Q 精确对齐。',
+        badgeClass: 'bg-xSteel-100 text-xSteel-700',
+      },
+      {
+        id: 2,
+        short: '2. 相似度得分 E',
+        title: '相似度得分计算 E = Q × Xᵀ',
+        desc: '将 Q 的第 i 行与 Xᵀ 的第 j 列做点积（可选除以 √D_Q 进行缩放以稳定梯度），得到 [N_Q × N_X] 的相似度得分矩阵 E。数值越大代表该 Query 与对应 Data 越相关。',
+        badgeClass: 'bg-amber-100 text-amber-800',
+      },
+      {
+        id: 3,
+        short: '3. Softmax 权重 A',
+        title: 'Softmax 归一化计算注意力权重 A = Softmax(E)',
+        desc: '对相似度矩阵 E 的每一行独立执行指数归一化，将得分转化为概率分布。每行权重之和严格等于 1 (100%)，颜色越深表示该 Query 对该 Data 向量的关注度越高。',
+        badgeClass: 'bg-violet-100 text-violet-800',
+      },
+      {
+        id: 4,
+        short: '4. 加权求和输出 Y',
+        title: '加权求和生成最终输出 Y = A × X',
+        desc: '用注意力权重矩阵 A [N_Q × N_X] 乘以原始数据矩阵 X [N_X × D_Q]。每个 Query 的输出向量都是所有 Data 向量的加权组合，最终输出维度恢复为 [N_Q × D_Q]。',
+        badgeClass: 'bg-teal-100 text-teal-800',
+      },
+    ];
+
+    const SPEED_MAP = {
+      slow: 1650,
+      medium: 950,
+      fast: 420,
+    };
+
+    const state = {
+      NQ: 3,
+      NX: 4,
+      DQ: 3,
+      useScale: true,
+      Q: [],
+      X: [],
+      XT: [],
+      E: [],
+      A: [],
+      Y: [],
+      step: 1,
+      subIndex: 0,
+      isPlaying: false,
+      speed: 'medium',
+      timer: null,
+      hoverTarget: null, // { matrix: 'XT'|'E'|'A'|'Y', r, c }
+    };
+
+    // ==================== 数学工具函数 ====================
+    function randVal() {
+      // 生成 -2.0 到 2.0 之间保留 1 位小数的整数/小数，便于阅读心算
+      return Math.round((Math.random() * 4 - 2) * 2) / 2;
+    }
+
+    function fmt(n, digits = 2) {
+      if (Object.is(n, -0)) n = 0;
+      return Number(n).toFixed(digits);
+    }
+
+    function fmtShort(n) {
+      if (Object.is(n, -0)) n = 0;
+      return Number.isInteger(n) ? String(n) : n.toFixed(1);
+    }
+
+    function initData() {
+      state.Q = Array.from({ length: state.NQ }, () =>
+        Array.from({ length: state.DQ }, () => randVal())
+      );
+      state.X = Array.from({ length: state.NX }, () =>
+        Array.from({ length: state.DQ }, () => randVal())
+      );
+      recomputeAll();
+    }
+
+    function recomputeAll() {
+      const { NQ, NX, DQ, Q, X, useScale } = state;
+      const scale = useScale ? Math.sqrt(DQ) : 1;
+
+      // 1. 转置 X^T [DQ x NX]
+      state.XT = Array.from({ length: DQ }, (_, d) =>
+        Array.from({ length: NX }, (_, j) => X[j][d])
+      );
+
+      // 2. 相似度 E [NQ x NX] = (Q * X^T) / scale
+      state.E = Array.from({ length: NQ }, (_, i) =>
+        Array.from({ length: NX }, (_, j) => {
+          let sum = 0;
+          for (let d = 0; d < DQ; d++) sum += Q[i][d] * state.XT[d][j];
+          return sum / scale;
+        })
+      );
+
+      // 3. Softmax A [NQ x NX] (按行)
+      state.A = state.E.map((row) => {
+        const maxVal = Math.max(...row);
+        const exps = row.map((v) => Math.exp(v - maxVal));
+        const sumExp = exps.reduce((a, b) => a + b, 0);
+        return exps.map((e) => e / sumExp);
+      });
+
+      // 4. 输出 Y [NQ x DQ] = A * X
+      state.Y = Array.from({ length: NQ }, (_, i) =>
+        Array.from({ length: DQ }, (_, d) => {
+          let sum = 0;
+          for (let j = 0; j < NX; j++) sum += state.A[i][j] * X[j][d];
+          return sum;
+        })
+      );
+    }
+
+    function getMaxSubIndex(step = state.step) {
+      if (step === 1) return state.NX - 1;
+      if (step === 2) return state.NQ * state.NX - 1;
+      if (step === 3) return state.NQ - 1;
+      return state.NQ * state.DQ - 1;
+    }
+
+    // ==================== 播放控制 ====================
+    function stopPlay() {
+      state.isPlaying = false;
+      if (state.timer) {
+        clearInterval(state.timer);
+        state.timer = null;
+      }
+      updatePlayButtonUI();
+    }
+
+    function startPlay() {
+      if (state.isPlaying) return;
+      state.isPlaying = true;
+      state.hoverTarget = null;
+      updatePlayButtonUI();
+      state.timer = setInterval(() => {
+        nextTick(true);
+      }, SPEED_MAP[state.speed]);
+    }
+
+    function nextTick(autoAdvanceStep = false) {
+      const maxSub = getMaxSubIndex();
+      if (state.subIndex < maxSub) {
+        state.subIndex++;
+      } else if (state.step < 4) {
+        state.step++;
+        state.subIndex = 0;
+      } else {
+        if (autoAdvanceStep) {
+          stopPlay();
+          return;
+        }
+      }
+      state.hoverTarget = null;
+      renderAll();
+    }
+
+    function prevTick() {
+      if (state.subIndex > 0) {
+        state.subIndex--;
+      } else if (state.step > 1) {
+        state.step--;
+        state.subIndex = getMaxSubIndex(state.step);
+      }
+      state.hoverTarget = null;
+      renderAll();
+    }
+
+    function updatePlayButtonUI() {
+      const iconPlay = document.getElementById('icon-play');
+      const iconPause = document.getElementById('icon-pause');
+      const textPlay = document.getElementById('text-play');
+      if (state.isPlaying) {
+        iconPlay.classList.add('hidden');
+        iconPause.classList.remove('hidden');
+        textPlay.textContent = '暂停';
+      } else {
+        iconPlay.classList.remove('hidden');
+        iconPause.classList.add('hidden');
+        textPlay.textContent = '播放';
+      }
+    }
+
+    // ==================== 渲染全局维度流转图 ====================
+    function renderDimFlow() {
+      const { NQ, NX, DQ, step, useScale } = state;
+      const container = document.getElementById('dim-flow');
+
+      const pill = (label, dim, colorClass, activeSteps) => {
+        const isActive = activeSteps.includes(step);
+        return `
+          <div class="flex flex-col items-center px-2.5 py-1.5 rounded-lg border transition-all ${
+            isActive
+              ? `${colorClass} ring-2 ring-offset-1 shadow-sm scale-[1.03]`
+              : 'bg-white border-slate-200 text-slate-500 opacity-75'
+          }">
+            <span class="text-[11px] font-bold leading-tight">${label}</span>
+            <span class="text-[11px] leading-tight mt-0.5">[${dim}]</span>
+          </div>
+        `;
+      };
+
+      const op = (sym, active) =>
+        `<span class="font-bold px-0.5 ${active ? 'text-slate-900 scale-110' : 'text-slate-400'}">${sym}</span>`;
+
+      container.innerHTML = `
+        ${pill('Q', `${NQ}×${DQ}`, 'bg-qOlive-50 border-qOlive-500 text-qOlive-700 ring-qOlive-200', [1, 2])}
+        ${op('×', step === 2)}
+        ${pill('Xᵀ', `${DQ}×${NX}`, 'bg-xSteel-50 border-xSteel-500 text-xSteel-700 ring-xSteel-200', [1, 2])}
+        ${op(useScale ? '÷√D →' : '→', step === 2)}
+        ${pill('E', `${NQ}×${NX}`, 'bg-amber-50 border-amber-500 text-amber-800 ring-amber-200', [2, 3])}
+        ${op('Softmax →', step === 3)}
+        ${pill('A', `${NQ}×${NX}`, 'bg-violet-50 border-violet-500 text-violet-800 ring-violet-200', [3, 4])}
+        ${op('×', step === 4)}
+        ${pill('X', `${NX}×${DQ}`, 'bg-xSteel-50 border-xSteel-500 text-xSteel-700 ring-xSteel-200', [4])}
+        ${op('→', step === 4)}
+        ${pill('Y', `${NQ}×${DQ}`, 'bg-teal-50 border-teal-500 text-teal-800 ring-teal-200', [4])}
+      `;
+    }
+
+    // ==================== 渲染步骤导航条 ====================
+    function renderStepNav() {
+      const nav = document.getElementById('step-nav');
+      nav.innerHTML = STEPS_META.map((m) => {
+        const active = m.id === state.step;
+        return `
+          <button data-step="${m.id}" class="step-nav-btn text-left px-3.5 py-2.5 rounded-xl border transition-all ${
+            active
+              ? 'bg-slate-900 text-white border-slate-900 shadow-sm'
+              : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+          }">
+            <div class="text-xs sm:text-sm font-semibold">${m.short}</div>
+            <div class="text-[11px] mt-0.5 ${active ? 'text-slate-300' : 'text-slate-400'}">
+              ${m.id === 1 ? '维度对齐 D_Q' : m.id === 2 ? '点积计算相似度' : m.id === 3 ? '行内概率归一化' : '加权组合输出'}
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      nav.querySelectorAll('.step-nav-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          stopPlay();
+          state.step = Number(btn.dataset.step);
+          state.subIndex = 0;
+          state.hoverTarget = null;
+          renderAll();
+        });
+      });
+    }
+
+    // ==================== 矩阵渲染辅助函数 ====================
+    function buildMatrixHTML({ title, subtitle, rows, cols, data, theme, cellRenderer, interactiveMatrix }) {
+      const themeMap = {
+        q: { title: 'text-qOlive-700', bracket: 'text-qOlive-500', tag: 'bg-qOlive-100 text-qOlive-700' },
+        x: { title: 'text-xSteel-700', bracket: 'text-xSteel-500', tag: 'bg-xSteel-100 text-xSteel-700' },
+        e: { title: 'text-amber-700', bracket: 'text-amber-500', tag: 'bg-amber-100 text-amber-800' },
+        a: { title: 'text-violet-700', bracket: 'text-violet-500', tag: 'bg-violet-100 text-violet-800' },
+        y: { title: 'text-teal-700', bracket: 'text-teal-600', tag: 'bg-teal-100 text-teal-800' },
+      }[theme];
+
+      let gridHTML = '';
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          gridHTML += cellRenderer(r, c, data[r][c], interactiveMatrix);
+        }
+      }
+
+      return `
+        <div class="flex flex-col items-center">
+          <div class="flex items-center gap-1.5 mb-2">
+            <span class="font-bold text-sm sm:text-base font-mono ${themeMap.title}">${title}</span>
+            <span class="text-[11px] font-mono px-1.5 py-0.5 rounded ${themeMap.tag}">${subtitle}</span>
+          </div>
+          <div class="matrix-bracket ${themeMap.bracket}">
+            <div class="grid gap-1.5" style="grid-template-columns: repeat(${cols}, minmax(46px, 56px));">
+              ${gridHTML}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // 获取当前高亮的焦点（优先使用悬停/点击，否则使用动画当前帧）
+    function getActiveFocus() {
+      const { step, subIndex, NQ, NX, DQ, hoverTarget } = state;
+      if (hoverTarget) return hoverTarget;
+
+      if (step === 1) {
+        return { matrix: 'XT', r: 0, c: subIndex }; // 高亮 X 的第 subIndex 行 -> X^T 的第 subIndex 列
+      }
+      if (step === 2) {
+        return { matrix: 'E', r: Math.floor(subIndex / NX), c: subIndex % NX };
+      }
+      if (step === 3) {
+        return { matrix: 'A', r: subIndex, c: 0 };
+      }
+      return { matrix: 'Y', r: Math.floor(subIndex / DQ), c: subIndex % DQ };
+    }
+
+    // ==================== 渲染主舞台 ====================
+    function renderStage() {
+      const meta = STEPS_META[state.step - 1];
+      const badge = document.getElementById('stage-badge');
+      badge.textContent = `STEP ${meta.id}`;
+      badge.className = `px-2.5 py-0.5 rounded-md text-xs font-bold font-mono ${meta.badgeClass}`;
+      document.getElementById('stage-title').textContent = meta.title;
+      document.getElementById('stage-desc').textContent = meta.desc;
+
+      const maxSub = getMaxSubIndex();
+      document.getElementById('stage-progress').textContent = `${state.subIndex + 1} / ${maxSub + 1}`;
+
+      const stage = document.getElementById('matrix-stage');
+      const focus = getActiveFocus();
+      const { NQ, NX, DQ, Q, X, XT, E, A, Y, step, subIndex } = state;
+
+      if (step === 1) {
+        // 步骤 1：Q、X 以及 X -> X^T
+        const activeXRow = focus.c; // X 的第 j 行变成 X^T 的第 j 列
+        const qHTML = buildMatrixHTML({
+          title: 'Q',
+          subtitle: `${NQ}×${DQ}`,
+          rows: NQ,
+          cols: DQ,
+          data: Q,
+          theme: 'q',
+          cellRenderer: (r, c, val) => `
+            <div class="m-cell h-10 rounded-lg border border-qOlive-200 bg-qOlive-50/80 text-qOlive-700 font-mono text-xs sm:text-sm font-semibold flex items-center justify-center">
+              ${fmtShort(val)}
+            </div>
+          `,
+        });
+
+        const xHTML = buildMatrixHTML({
+          title: 'X',
+          subtitle: `${NX}×${DQ}`,
+          rows: NX,
+          cols: DQ,
+          data: X,
+          theme: 'x',
+          cellRenderer: (r, c, val) => {
+            const hl = r === activeXRow;
+            return `
+              <div class="m-cell h-10 rounded-lg border font-mono text-xs sm:text-sm font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-xSteel-500 text-white border-xSteel-600 shadow-md m-cell-active'
+                  : 'bg-xSteel-50/70 text-xSteel-700 border-xSteel-200'
+              }">
+                ${fmtShort(val)}
+              </div>
+            `;
+          },
+        });
+
+        const xtHTML = buildMatrixHTML({
+          title: 'Xᵀ',
+          subtitle: `${DQ}×${NX}`,
+          rows: DQ,
+          cols: NX,
+          data: XT,
+          theme: 'x',
+          interactiveMatrix: 'XT',
+          cellRenderer: (r, c, val, mName) => {
+            const hl = c === activeXRow;
+            const revealed = state.hoverTarget ? true : c <= subIndex;
+            return `
+              <div data-matrix="${mName}" data-r="${r}" data-c="${c}" class="interactive-cell cursor-pointer m-cell h-10 rounded-lg border font-mono text-xs sm:text-sm font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-xSteel-500 text-white border-xSteel-600 shadow-md m-cell-active'
+                  : revealed
+                  ? 'bg-xSteel-50 text-xSteel-700 border-xSteel-200'
+                  : 'bg-slate-50 text-slate-300 border-dashed border-slate-200'
+              }">
+                ${revealed ? fmtShort(val) : '·'}
+              </div>
+            `;
+          },
+        });
+
+        stage.innerHTML = `
+          ${qHTML}
+          <div class="hidden sm:block h-24 w-px bg-slate-200 mx-1"></div>
+          ${xHTML}
+          <div class="flex flex-col items-center text-xSteel-600 px-1">
+            <span class="text-[11px] font-semibold">转置 T</span>
+            <span class="text-xl font-bold leading-none">→</span>
+          </div>
+          ${xtHTML}
+        `;
+      } else if (step === 2) {
+        // 步骤 2：Q × X^T = E
+        const { r: curR, c: curC } = focus;
+
+        const qHTML = buildMatrixHTML({
+          title: 'Q',
+          subtitle: `${NQ}×${DQ}`,
+          rows: NQ,
+          cols: DQ,
+          data: Q,
+          theme: 'q',
+          cellRenderer: (r, c, val) => {
+            const hl = r === curR;
+            return `
+              <div class="m-cell h-10 rounded-lg border font-mono text-xs sm:text-sm font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-qOlive-500 text-white border-qOlive-600 shadow-md m-cell-active'
+                  : 'bg-qOlive-50/70 text-qOlive-700 border-qOlive-200 opacity-75'
+              }">
+                ${fmtShort(val)}
+              </div>
+            `;
+          },
+        });
+
+        const xtHTML = buildMatrixHTML({
+          title: 'Xᵀ',
+          subtitle: `${DQ}×${NX}`,
+          rows: DQ,
+          cols: NX,
+          data: XT,
+          theme: 'x',
+          cellRenderer: (r, c, val) => {
+            const hl = c === curC;
+            return `
+              <div class="m-cell h-10 rounded-lg border font-mono text-xs sm:text-sm font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-xSteel-500 text-white border-xSteel-600 shadow-md m-cell-active'
+                  : 'bg-xSteel-50/70 text-xSteel-700 border-xSteel-200 opacity-75'
+              }">
+                ${fmtShort(val)}
+              </div>
+            `;
+          },
+        });
+
+        const eHTML = buildMatrixHTML({
+          title: 'E',
+          subtitle: `${NQ}×${NX}`,
+          rows: NQ,
+          cols: NX,
+          data: E,
+          theme: 'e',
+          interactiveMatrix: 'E',
+          cellRenderer: (r, c, val, mName) => {
+            const idx = r * NX + c;
+            const hl = r === curR && c === curC;
+            const revealed = state.hoverTarget ? true : idx <= subIndex;
+            return `
+              <div data-matrix="${mName}" data-r="${r}" data-c="${c}" class="interactive-cell cursor-pointer m-cell h-10 rounded-lg border font-mono text-xs font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-amber-500 text-white border-amber-600 shadow-md m-cell-active ring-2 ring-amber-200'
+                  : revealed
+                  ? 'bg-amber-50 text-amber-800 border-amber-200 hover:border-amber-400'
+                  : 'bg-slate-50 text-slate-300 border-dashed border-slate-200'
+              }">
+                ${revealed ? fmt(val, 2) : '·'}
+              </div>
+            `;
+          },
+        });
+
+        stage.innerHTML = `
+          ${qHTML}
+          <span class="text-xl font-bold text-slate-400">×</span>
+          ${xtHTML}
+          <div class="flex flex-col items-center text-amber-600">
+            ${state.useScale ? `<span class="text-[11px] font-mono font-semibold">÷√${DQ}</span>` : ''}
+            <span class="text-xl font-bold leading-none">=</span>
+          </div>
+          ${eHTML}
+        `;
+      } else if (step === 3) {
+        // 步骤 3：Softmax(E) = A（按行热力图 + 占比）
+        const curR = focus.r;
+
+        const eHTML = buildMatrixHTML({
+          title: 'E',
+          subtitle: `${NQ}×${NX}`,
+          rows: NQ,
+          cols: NX,
+          data: E,
+          theme: 'e',
+          cellRenderer: (r, c, val) => {
+            const hl = r === curR;
+            return `
+              <div class="m-cell h-12 rounded-lg border font-mono text-xs font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-amber-500 text-white border-amber-600 shadow-md m-cell-active'
+                  : 'bg-amber-50/70 text-amber-800 border-amber-200 opacity-75'
+              }">
+                ${fmt(val, 2)}
+              </div>
+            `;
+          },
+        });
+
+        const aHTML = buildMatrixHTML({
+          title: 'A',
+          subtitle: `${NQ}×${NX}`,
+          rows: NQ,
+          cols: NX,
+          data: A,
+          theme: 'a',
+          interactiveMatrix: 'A',
+          cellRenderer: (r, c, val, mName) => {
+            const hl = r === curR;
+            const revealed = state.hoverTarget ? true : r <= subIndex;
+            const pct = Math.round(val * 100);
+            // 热力图透明度
+            const alpha = revealed ? Math.max(0.12, Math.min(0.92, val * 1.15)) : 0;
+            const textColor = revealed && val > 0.48 ? 'text-white' : 'text-violet-900';
+
+            return `
+              <div data-matrix="${mName}" data-r="${r}" data-c="${c}"
+                style="${revealed ? `background-color: rgba(124, 58, 237, ${alpha});` : ''}"
+                class="interactive-cell cursor-pointer m-cell h-12 rounded-lg border font-mono flex flex-col items-center justify-center px-1 ${
+                  hl
+                    ? 'border-violet-600 ring-2 ring-violet-300 m-cell-active'
+                    : revealed
+                    ? 'border-violet-200'
+                    : 'bg-slate-50 text-slate-300 border-dashed border-slate-200'
+                }">
+                ${
+                  revealed
+                    ? `<span class="text-xs font-bold leading-tight ${textColor}">${fmt(val, 2)}</span>
+                       <span class="text-[10px] leading-tight opacity-85 ${textColor}">${pct}%</span>`
+                    : `<span class="text-xs">·</span>`
+                }
+              </div>
+            `;
+          },
+        });
+
+        // 行和提示列
+        const rowSumsHTML = `
+          <div class="flex flex-col items-center">
+            <div class="text-[11px] font-mono text-violet-700 font-semibold mb-2.5">行和 ∑</div>
+            <div class="flex flex-col gap-1.5 py-[6px]">
+              ${Array.from({ length: NQ }, (_, r) => {
+                const revealed = state.hoverTarget ? true : r <= subIndex;
+                const hl = r === curR;
+                return `
+                  <div class="h-12 px-2 rounded-lg font-mono text-xs font-bold flex items-center justify-center border ${
+                    hl
+                      ? 'bg-violet-100 text-violet-800 border-violet-300'
+                      : revealed
+                      ? 'bg-slate-50 text-slate-600 border-slate-200'
+                      : 'text-slate-300 border-transparent'
+                  }">
+                    ${revealed ? '= 1.00' : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+
+        stage.innerHTML = `
+          ${eHTML}
+          <div class="flex flex-col items-center text-violet-600 px-1">
+            <span class="text-[11px] font-mono font-semibold">Softmax(按行)</span>
+            <span class="text-xl font-bold leading-none">→</span>
+          </div>
+          ${aHTML}
+          ${rowSumsHTML}
+        `;
+      } else {
+        // 步骤 4：A × X = Y
+        const { r: curR, c: curC } = focus;
+
+        const aHTML = buildMatrixHTML({
+          title: 'A',
+          subtitle: `${NQ}×${NX}`,
+          rows: NQ,
+          cols: NX,
+          data: A,
+          theme: 'a',
+          cellRenderer: (r, c, val) => {
+            const hl = r === curR;
+            return `
+              <div class="m-cell h-10 rounded-lg border font-mono text-xs font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-violet-600 text-white border-violet-700 shadow-md m-cell-active'
+                  : 'bg-violet-50/70 text-violet-800 border-violet-200 opacity-75'
+              }">
+                ${fmt(val, 2)}
+              </div>
+            `;
+          },
+        });
+
+        const xHTML = buildMatrixHTML({
+          title: 'X',
+          subtitle: `${NX}×${DQ}`,
+          rows: NX,
+          cols: DQ,
+          data: X,
+          theme: 'x',
+          cellRenderer: (r, c, val) => {
+            const hl = c === curC;
+            return `
+              <div class="m-cell h-10 rounded-lg border font-mono text-xs sm:text-sm font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-xSteel-500 text-white border-xSteel-600 shadow-md m-cell-active'
+                  : 'bg-xSteel-50/70 text-xSteel-700 border-xSteel-200 opacity-75'
+              }">
+                ${fmtShort(val)}
+              </div>
+            `;
+          },
+        });
+
+        const yHTML = buildMatrixHTML({
+          title: 'Y',
+          subtitle: `${NQ}×${DQ}`,
+          rows: NQ,
+          cols: DQ,
+          data: Y,
+          theme: 'y',
+          interactiveMatrix: 'Y',
+          cellRenderer: (r, c, val, mName) => {
+            const idx = r * DQ + c;
+            const hl = r === curR && c === curC;
+            const revealed = state.hoverTarget ? true : idx <= subIndex;
+            return `
+              <div data-matrix="${mName}" data-r="${r}" data-c="${c}" class="interactive-cell cursor-pointer m-cell h-10 rounded-lg border font-mono text-xs font-semibold flex items-center justify-center ${
+                hl
+                  ? 'bg-teal-600 text-white border-teal-700 shadow-md m-cell-active ring-2 ring-teal-200'
+                  : revealed
+                  ? 'bg-teal-50 text-teal-800 border-teal-200 hover:border-teal-400'
+                  : 'bg-slate-50 text-slate-300 border-dashed border-slate-200'
+              }">
+                ${revealed ? fmt(val, 2) : '·'}
+              </div>
+            `;
+          },
+        });
+
+        stage.innerHTML = `
+          ${aHTML}
+          <span class="text-xl font-bold text-slate-400">×</span>
+          ${xHTML}
+          <span class="text-xl font-bold text-teal-600">=</span>
+          ${yHTML}
+        `;
+      }
+
+      // 绑定单元格悬停与点击事件
+      stage.querySelectorAll('.interactive-cell').forEach((cell) => {
+        const trigger = () => {
+          state.hoverTarget = {
+            matrix: cell.dataset.matrix,
+            r: Number(cell.dataset.r),
+            c: Number(cell.dataset.c),
+          };
+          renderStage();
+          renderFormula();
+        };
+        cell.addEventListener('mouseenter', trigger);
+        cell.addEventListener('click', () => {
+          stopPlay();
+          trigger();
+        });
+      });
+    }
+
+    // ==================== 渲染底部公式面板 ====================
+    function renderFormula() {
+      const box = document.getElementById('formula-box');
+      const tag = document.getElementById('formula-tag');
+      const focus = getActiveFocus();
+      const { Q, X, XT, E, A, Y, DQ, NX, useScale, step } = state;
+
+      tag.textContent = state.hoverTarget ? '手动检视中' : '动画自动追踪';
+
+      if (step === 1) {
+        const j = focus.c;
+        const rowVals = X[j].map((v) => fmtShort(v)).join(', ');
+        box.innerHTML = `
+          <span class="text-sky-300 font-semibold">X[第 ${j + 1} 行]</span> = [${rowVals}]
+          <span class="text-slate-400 mx-2">──转置──▶</span>
+          <span class="text-sky-300 font-semibold">Xᵀ[第 ${j + 1} 列]</span> = [${rowVals}]ᵀ
+          <span class="text-slate-400 ml-3 text-xs">(内维 D_Q = ${DQ} 已对齐，满足 Q × Xᵀ 乘法条件)</span>
+        `;
+      } else if (step === 2) {
+        const { r: i, c: j } = focus;
+        const terms = [];
+        let dot = 0;
+        for (let d = 0; d < DQ; d++) {
+          dot += Q[i][d] * XT[d][j];
+          terms.push(
+            `<span class="text-lime-300">${fmtShort(Q[i][d])}</span>×<span class="text-sky-300">${fmtShort(XT[d][j])}</span>`
+          );
+        }
+        const res = E[i][j];
+        box.innerHTML = `
+          <span class="text-amber-300 font-bold">E[${i + 1}, ${j + 1}]</span> =
+          ${useScale ? `(` : ''}${terms.join(' + ')}${useScale ? `) ÷ √${DQ}` : ''}
+          = ${fmt(dot, 2)}${useScale ? ` ÷ ${fmt(Math.sqrt(DQ), 2)}` : ''}
+          = <span class="text-amber-300 font-bold text-base">${fmt(res, 2)}</span>
+        `;
+      } else if (step === 3) {
+        const i = focus.r;
+        const rowE = E[i];
+        const maxVal = Math.max(...rowE);
+        const exps = rowE.map((v) => Math.exp(v - maxVal));
+        const sumExp = exps.reduce((a, b) => a + b, 0);
+        const parts = rowE.map(
+          (v, j) =>
+            `<span class="text-violet-300">A[${i + 1},${j + 1}]</span>=e<sup>${fmt(v, 2)}</sup>/∑e = <span class="text-white font-bold">${fmt(A[i][j], 2)}</span>`
+        );
+        box.innerHTML = `
+          <div class="mb-1 text-slate-300">第 ${i + 1} 行 Softmax 归一化 (∑ = 1.00):</div>
+          <div class="flex flex-wrap gap-x-4 gap-y-1">${parts.join('')}</div>
+        `;
+      } else {
+        const { r: i, c: d } = focus;
+        const terms = [];
+        for (let j = 0; j < NX; j++) {
+          terms.push(
+            `<span class="text-violet-300">${fmt(A[i][j], 2)}</span>×<span class="text-sky-300">${fmtShort(X[j][d])}</span>`
+          );
+        }
+        box.innerHTML = `
+          <span class="text-teal-300 font-bold">Y[${i + 1}, ${d + 1}]</span> =
+          ${terms.join(' + ')}
+          = <span class="text-teal-300 font-bold text-base">${fmt(Y[i][d], 2)}</span>
+        `;
+      }
+    }
+
+    function renderAll() {
+      document.getElementById('val-NQ').textContent = state.NQ;
+      document.getElementById('val-NX').textContent = state.NX;
+      document.getElementById('val-DQ').textContent = state.DQ;
+      renderDimFlow();
+      renderStepNav();
+      renderStage();
+      renderFormula();
+    }
+
+    // ==================== 事件绑定 ====================
+    document.querySelectorAll('.dim-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        stopPlay();
+        const dim = btn.dataset.dim;
+        const delta = Number(btn.dataset.delta);
+        const limits = { NQ: [2, 4], NX: [2, 5], DQ: [2, 4] };
+        const nextVal = state[dim] + delta;
+        if (nextVal >= limits[dim][0] && nextVal <= limits[dim][1]) {
+          state[dim] = nextVal;
+          state.subIndex = 0;
+          state.hoverTarget = null;
+          initData();
+          renderAll();
+        }
+      });
+    });
+
+    document.getElementById('toggle-scale').addEventListener('change', (e) => {
+      state.useScale = e.target.checked;
+      recomputeAll();
+      renderAll();
+    });
+
+    document.getElementById('btn-random').addEventListener('click', () => {
+      stopPlay();
+      state.hoverTarget = null;
+      initData();
+      renderAll();
+    });
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (state.isPlaying) stopPlay();
+      else startPlay();
+    });
+
+    document.getElementById('btn-next').addEventListener('click', () => {
+      stopPlay();
+      nextTick(false);
+    });
+
+    document.getElementById('btn-prev').addEventListener('click', () => {
+      stopPlay();
+      prevTick();
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      stopPlay();
+      state.subIndex = 0;
+      state.hoverTarget = null;
+      renderAll();
+    });
+
+    document.querySelectorAll('.speed-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.speed = btn.dataset.speed;
+        document.querySelectorAll('.speed-btn').forEach((b) => {
+          b.className = 'speed-btn px-2.5 py-1 rounded-lg transition text-slate-600 hover:text-slate-900';
+        });
+        btn.className = 'speed-btn px-2.5 py-1 rounded-lg transition bg-white text-slate-900 shadow-sm';
+        if (state.isPlaying) {
+          stopPlay();
+          startPlay();
+        }
+      });
+    });
+
+    // 鼠标离开主舞台时恢复动画追踪
+    document.getElementById('matrix-stage').addEventListener('mouseleave', () => {
+      if (state.hoverTarget) {
+        state.hoverTarget = null;
+        renderStage();
+        renderFormula();
+      }
+    });
+
+    // 初始化启动
+    initData();
+    renderAll();
+  </script>
+</body>
+</html>
